@@ -27,7 +27,8 @@ SOFTWARE.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
+#include <inttypes.h>
+#include <errno.h>
 #include <libgen.h> /* dirname */
 #include <math.h>
 
@@ -43,6 +44,44 @@ SOFTWARE.
 #include "pmat.h"
 
 
+
+static uint64_t parse_genome_size(const char *text) {
+    char *end;
+    if (!*text || !strchr("0123456789.", *text)) goto invalid;
+    errno = 0;
+    unsigned long long whole = strtoull(text, &end, 10);
+    if (errno == ERANGE) goto invalid;
+
+    const char *fraction = NULL;
+    if (*end == '.') {
+        fraction = ++end;
+        end += strspn(end, "0123456789");
+        if (end == fraction) goto invalid;
+    }
+    uint64_t scale = 1;
+    if (*end) {
+        if (end[1]) goto invalid;
+        switch (*end) {
+            case 'k': case 'K': scale = 1000; break;
+            case 'm': case 'M': scale = 1000000; break;
+            case 'g': case 'G': scale = 1000000000; break;
+            default: goto invalid;
+        }
+    } else if (fraction) {
+        goto invalid;
+    }
+
+    uint64_t remainder = 0;
+    for (uint64_t place = scale / 10; place && fraction && fraction < end; place /= 10) {
+        remainder += (*fraction++ - '0') * place;
+    }
+    if (whole > (UINT64_MAX - remainder) / scale || (!whole && !remainder)) goto invalid;
+    return whole * scale + remainder;
+
+invalid:
+    log_message(ERROR, "Invalid genome size: %s", text);
+    exit(EXIT_FAILURE);
+}
 
 void autoMito(const char* exe_path, autoMitoArgs* opts) {
 
@@ -66,28 +105,7 @@ void autoMito(const char* exe_path, autoMitoArgs* opts) {
     uint64_t i;
     if (strcmp(readstype, "hifi") != 0) {
         if (opts->genomesize != NULL) {
-            to_lower(opts->genomesize);
-
-            int glen = strlen(opts->genomesize);
-            if (opts->genomesize[strlen(opts->genomesize) - 1] == 'g') {
-                opts->genomesize[glen - 1] = '\0';
-                genomesize_bp = (uint64_t)(atof(opts->genomesize) * 1000000000);
-
-            } else if (opts->genomesize[strlen(opts->genomesize) - 1] == 'm') {
-                opts->genomesize[glen - 1] = '\0';
-                genomesize_bp = (uint64_t)(atof(opts->genomesize) * 1000000);
-
-            } else if (opts->genomesize[strlen(opts->genomesize) - 1] == 'k') {
-                opts->genomesize[glen - 1] = '\0';
-                genomesize_bp = (uint64_t)(atof(opts->genomesize) * 1000);
-
-            } else if (is_digits(opts->genomesize)) {
-                genomesize_bp = (uint64_t)atof(opts->genomesize);
-            } else {
-                log_message(ERROR, "Invalid genome size: %s", opts->genomesize);
-                exit(EXIT_FAILURE);
-            }
-
+            genomesize_bp = parse_genome_size(opts->genomesize);
         } else {
 
             log_message(INFO, "Kmer frequency counting...");
@@ -145,29 +163,25 @@ void autoMito(const char* exe_path, autoMitoArgs* opts) {
                     if (max_part != NULL) {
                         max_part += 2;
                         while (*max_part == ' ' || *max_part == '\t') max_part++;
-                        opts->genomesize = (char*) malloc(strlen(max_part) + 1);
-                        sscanf(max_part, "%s", opts->genomesize);
-                        remove_commas(opts->genomesize);
-                        genomesize_bp = (uint64_t)atof(opts->genomesize);
-                        if (genomesize_bp < 1) {
-                            log_message(ERROR, "Invalid genome size: %s bp (failed to converge)", opts->genomesize);
-                            free(opts->genomesize);
-                            exit(EXIT_FAILURE);
-                        }
+                        max_part[strcspn(max_part, " \t\r\n")] = '\0';
+                        remove_commas(max_part);
+                        genomesize_bp = parse_genome_size(max_part);
                     }
                 } else if (strstr(line, "Model Fit") != NULL) {
                     double fit_rate = 0;
                     sscanf(line, "%*s %*s %lf", &fit_rate); 
                     if (fit_rate < 90) {
-                        log_message(ERROR, "Invalid genome size: %s bp (failed to converge)", opts->genomesize);
-                        free(opts->genomesize);
+                        log_message(ERROR, "Genome size estimation failed to converge");
                         exit(EXIT_FAILURE);
                     }
                 }
             }
-            log_message(INFO, "Kmer size: %d; Estimated genome size: %llu bp", opts->kmersize, genomesize_bp);
-
-            if (opts->genomesize != NULL) free(opts->genomesize);
+            if (!genomesize_bp) {
+                log_message(ERROR, "Missing genome size in %s", summ);
+                exit(EXIT_FAILURE);
+            }
+            log_message(INFO, "Kmer size: %d; Estimated genome size: %" PRIu64 " bp",
+                        opts->kmersize, genomesize_bp);
             fclose(fp2); 
             free(line); free(summ); 
         }
@@ -273,7 +287,7 @@ void autoMito(const char* exe_path, autoMitoArgs* opts) {
     }
     free(dir_pmat);
 
-    run_Assembly(exec_path, opts->cpu, cut_seq, opts->output_file, opts->mi, opts->ml, opts->mem, genomesize_bp);
+    run_Assembly(exec_path, opts->cpu, cut_seq, opts->output_file, opts->mi, opts->ml, opts->mem);
 
     char* assembly_fna = (char*)malloc(sizeof(*assembly_fna) * (snprintf(NULL, 0, "%s/assembly_result/PMATAllContigs.fna", opts->output_file) + 1));
     sprintf(assembly_fna, "%s/assembly_result/PMATAllContigs.fna", opts->output_file);

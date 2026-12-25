@@ -34,7 +34,7 @@ typedef struct {
     char *seqtype;
     char *runassembly;
     char *genomesize;
-    char *organelles;    // Organelles type (mt/pt)
+    const char *organelles;
     int8_t task;
     char *correct_software;
     char *canu_path;
@@ -59,7 +59,7 @@ typedef struct {
     char *subsample;      // Subsample file
     char *cutseq;
     char *output_file;   // Output file
-    char *organelles;    // Organelles type (mt/pt)
+    const char *organelles;
     int8_t taxo;
     float depth;         // Depth of sequencing
     int *seeds;          // Array of seed values

@@ -26,6 +26,8 @@ SOFTWARE.
 #ifndef SEQTOOLS_H
 #define SEQTOOLS_H
 
+#include <stdint.h>
+
 
 /* get_subsample.c */
 void subsample(const char* output, const char* corrected_seq, double factor, int seed);
@@ -39,17 +41,17 @@ void BreakLongReads(const char *input_seq, const char *output_seq, int break_len
 
 /* correct_sequences.c */
 void canu_correct(const char* canu_path, const char* input_seq, 
-                    int genomeSize, const char* output_dir, 
+                    uint64_t genomeSize, const char* output_dir,
                     const char* readstype, int cpu);
     
 void nextdenovo_correct(const char* nextdenovo_path, const char* canu_path, 
                         const char* input_seq, const char* cfg, int cfg_flag, 
                         const char* output_dir, char* readstype, char* seqtype, 
-                        int cpu, int genomeSize);
+                        int cpu, uint64_t genomeSize);
 
 /* runassembly.c */
 void run_Assembly(const char *exec_path, int cpu, const char *assembly_seq, 
-                    const char *output_path, int mi, int ml, int mem, float genomesize_bp);
+                    const char *output_path, int mi, int ml, int mem);
 
 
 #endif

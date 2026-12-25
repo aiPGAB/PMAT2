@@ -27,6 +27,7 @@ SOFTWARE.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <getopt.h>
@@ -101,7 +102,10 @@ void autoMito_usage() {
         "   -k, --kmer           kmer size for estimating genome size (default: 31)\n"
         "   -g, --genomesize     Genome size (g/m/k), skip genome size estimation if set\n"
         "   -p, --task           Task type (0/1), skip error correction for ONT/CLR by selecting 0, otherwise 1 (default: 1)\n"
-        "   -G, --organelles     Genome organelles (mt/pt/all, default: mt)\n"
+        "   -G, --organelles     Target organelles (mt/pt/all, default: mt)\n"
+        "                        mt: mitochondria, plus plastids in plants\n"
+        "                        pt: plastids only (plants only)\n"
+        "                        all: both organelles (plants only)\n"
         "   -x, --taxo           Specify the organism type (0/1/2), 0: plants, 1: animals, 2: Fungi (default: 0)\n"
         "   -S, --correctsoft    Error correction software (canu/nextdenovo, default: nextdenovo)\n"
         "   -C, --canu           Canu path\n"
@@ -136,8 +140,11 @@ void graphBuild_usage() {
         "\n"
 
         "Optional options:\n"
-        "   -G, --organelles    Genome organelles (mt/pt, default: mt)\n"
-        "   -x, --taxo          Specify the organism type (0/1), 0: plants, 1: animals, 2: Fungi (default: 0)\n"
+        "   -G, --organelles     Target organelles (mt/pt/all, default: mt)\n"
+        "                        mt: mitochondria, plus plastids in plants\n"
+        "                        pt: plastids only (plants only)\n"
+        "                        all: both organelles (plants only)\n"
+        "   -x, --taxo          Specify the organism type (0/1/2), 0: plants, 1: animals, 2: Fungi (default: 0)\n"
         "   -d, --depth         Contig depth threshold\n"
         "   -s, --seeds         ContigID for extending. Multiple contigIDs should be separated by space. For example: 1 312 356\n"
         "   -T, --cpu           Number of threads (default: 8)\n"
@@ -147,6 +154,20 @@ void graphBuild_usage() {
 
 
 
+
+static const char *validate_organelles(const char *value, int taxo) {
+    if (!value || strcasecmp(value, "mt") == 0) return "mt";
+
+    if (strcasecmp(value, "pt") != 0 && strcasecmp(value, "all") != 0) {
+        log_message(ERROR, "Invalid organelles type '%s' (mt/pt/all)", value);
+        exit(EXIT_FAILURE);
+    }
+    if (taxo != 0) {
+        log_message(ERROR, "Organelles type '%s' is only supported for plants (-x 0)", value);
+        exit(EXIT_FAILURE);
+    }
+    return strcasecmp(value, "pt") == 0 ? "pt" : "mt";
+}
 
 void autoMito_arguments(int argc, char *argv[], char* exe_path, autoMitoArgs *opts) {
     
@@ -317,35 +338,13 @@ void autoMito_arguments(int argc, char *argv[], char* exe_path, autoMitoArgs *op
         }
     }
 
-    if (opts->organelles != NULL) {
-        if (strcmp(opts->organelles, "mt") != 0 && strcmp(opts->organelles, "pt") != 0) {
-            log_message(ERROR, "Invalid organelles type (mt/pt)");
-            exit(EXIT_FAILURE);
-        }
-        // if taxo is not plant, organelles should not be pt
-        if (opts->taxo != 0 && strcmp(opts->organelles, "pt") == 0) {
-            log_message(ERROR, "Invalid organelles type: %s for taxo type: %d", opts->organelles, opts->taxo);
-            exit(EXIT_FAILURE);
-        }
-    } else {
-        opts->organelles = strdup("mt");
-    }
+    opts->organelles = validate_organelles(opts->organelles, opts->taxo);
 
     if (which_executable("blastn") == 0) {
         log_message(ERROR, "Can't find blastn, please install it");
         exit(EXIT_FAILURE);
     }
-
-
-    // if (*organelles != NULL) {
-    //     if (strcmp(*organelles, "mt") != 0 && strcmp(*organelles, "pt") != 0 && strcmp(*organelles, "all") != 0) {
-    //         log_message(ERROR, "Invalid organelles type (mt/pt/all): %s", organelles);
-    //         exit(EXIT_FAILURE);
-    //     }
-    // }
-
 }
-
 
 void graphBuild_arguments(int argc, char *argv[], graphBuildArgs *args) {
 
@@ -451,24 +450,11 @@ void graphBuild_arguments(int argc, char *argv[], graphBuildArgs *args) {
         exit(EXIT_FAILURE);
     }
 
-    if (args->organelles != NULL) {
-        if (strcmp(args->organelles, "mt") != 0 && strcmp(args->organelles, "pt") != 0) {
-            log_message(ERROR, "Invalid organelles type (mt/pt)");
-            exit(EXIT_FAILURE);
-        }
-    } else {
-        args->organelles = strdup("mt");
-    }
-
     if (args->taxo != 0 && args->taxo != 1 && args->taxo != 2) {
         log_message(ERROR, "Invalid taxo type: %d", args->taxo);
         exit(EXIT_FAILURE);
-    } else if (args->taxo == 1) {
-        if (strcmp(args->organelles, "pt") == 0) {
-            log_message(ERROR, "Invalid organelles type (pt)");
-            exit(EXIT_FAILURE);
-        }
     }
+    args->organelles = validate_organelles(args->organelles, args->taxo);
 
     if (which_executable("blastn") == 0) {
         log_message(ERROR, "Can't find blastn, please install it");

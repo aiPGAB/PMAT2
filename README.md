@@ -34,14 +34,14 @@ Bi C, Shen F, Han F, Qu Y, et al. PMAT: an efficient plant mitogenome assembly t
 
 ## <a name="C1">Installation</a>
 
-PMAT2 version 2.2.0 provides native binary execution on Linux x86_64 without mandatory container dependencies, as well as a prebuilt standalone container for containerized environments.
+PMAT2 version 2.2.1 provides native binary execution on Linux x86_64 without mandatory container dependencies, as well as a prebuilt standalone container for containerized environments.
 
 ### Method 1: Download Release Archive
 
 ```sh
-wget https://github.com/aiPGAB/PMAT2/archive/refs/tags/v2.2.0.tar.gz
-tar -zxvf v2.2.0.tar.gz
-cd PMAT2-2.2.0
+wget https://github.com/aiPGAB/PMAT2/archive/refs/tags/v2.2.1.tar.gz
+tar -zxvf v2.2.1.tar.gz
+cd PMAT2-2.2.1
 ./PMAT --help
 ```
 
@@ -56,29 +56,31 @@ cd PMAT2
 
 ### Method 3: Standalone SIF Container (Apptainer / Singularity)
 
-For users who prefer containerized execution, a standalone all-in-one image (`PMAT_v2.2.0.sif`) containing PMAT2, NCBI BLAST+, and Newbler tools is available on GitHub Releases:
+For users who prefer containerized execution, a standalone all-in-one image (`PMAT_v2.2.1.sif`) containing PMAT2, NCBI BLAST+, and Newbler tools is available on GitHub Releases:
 
 ```sh
 # Download the SIF image from GitHub Releases
-wget https://github.com/aiPGAB/PMAT2/releases/download/v2.2.0/PMAT_v2.2.0.sif
-chmod +x PMAT_v2.2.0.sif
+wget https://github.com/aiPGAB/PMAT2/releases/download/v2.2.1/PMAT_v2.2.1.sif
+chmod +x PMAT_v2.2.1.sif
 
 # Execute directly or via apptainer
-./PMAT_v2.2.0.sif autoMito --help
+./PMAT_v2.2.1.sif autoMito --help
 # Or:
-apptainer exec PMAT_v2.2.0.sif PMAT autoMito --help
+apptainer exec PMAT_v2.2.1.sif PMAT autoMito --help
 ```
 
-> **Note on Container Storage Binding**: If your input or output files are located on external storage mounts (such as `/pub`, `/data`, or `/scratch`), please add `-B /path` when running Apptainer, for example: `apptainer exec -B /pub PMAT_v2.2.0.sif PMAT autoMito ...`
+> **Note on Container Storage Binding**: If your input or output files are located on external storage mounts (such as `/pub`, `/data`, or `/scratch`), please add `-B /path` when running Apptainer, for example: `apptainer exec -B /pub PMAT_v2.2.1.sif PMAT autoMito ...`
 
 ## <a name="C2">Requirement</a>
 
 - **Linux x86_64 Operating System**
-- [**BLASTn > 2.10.0**](https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Web&PAGE_TYPE=BlastDocs&DOC_TYPE=Download): Required in system `PATH` (already included if using `PMAT_v2.2.0.sif`).
+- [**BLASTn > 2.10.0**](https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Web&PAGE_TYPE=BlastDocs&DOC_TYPE=Download): Required in system `PATH` (already included if using `PMAT_v2.2.1.sif`).
 - [**Canu > v2.0**](https://github.com/marbl/canu) or [**NextDenovo**](https://github.com/Nextomics/NextDenovo): Required only for ONT or CLR raw sequencing data error correction.
 - [**zlib**](https://www.zlib.net/): Required in system `PATH` (only if compiling from source code).
 
 ## <a name="C3">Command Overview</a>
+
+Both `autoMito` and `graphBuild` accept `-G mt` (default), `-G pt`, and `-G all`. For plants, `mt` and `all` both attempt plastid and mitochondrial assembly. Use `pt` for plastids alone. Animals and fungi support only `mt`.
 
 ### autoMito
 

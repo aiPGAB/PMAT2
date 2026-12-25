@@ -24,7 +24,9 @@ SOFTWARE.
 */
 
 
+#define _GNU_SOURCE
 #include <stdio.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -37,11 +39,11 @@ SOFTWARE.
 #include "seqtools.h"
 
 
-static void canu_trim(const char* canu_path, const char* input_seq, int genomeSize, const char* output_dir, const char* readstype, int cpu);
-static void config_info(const char* cfgr, const char* cfgw, char* workdir, int cfg_flag, char* readstype, char* input_fofn, int genomeSize, int cpu);
+static void canu_trim(const char* canu_path, const char* input_seq, uint64_t genomeSize, const char* output_dir, const char* readstype, int cpu);
+static void config_info(const char* cfgr, const char* cfgw, char* workdir, int cfg_flag, char* readstype, char* input_fofn, uint64_t genomeSize, int cpu);
 static void cns_files(const char* cns_dir, const char* output_file);
 
-void canu_correct(const char* canu_path, const char* input_seq, int genomeSize, const char* output_dir, const char* readstype, int cpu) {
+void canu_correct(const char* canu_path, const char* input_seq, uint64_t genomeSize, const char* output_dir, const char* readstype, int cpu) {
     log_message(INFO, "Start canu correction...");
 
     char* output_correct = (char*)malloc(sizeof(*output_correct) * (snprintf(NULL, 0, "%s/correct_out", output_dir) + 1));
@@ -49,10 +51,13 @@ void canu_correct(const char* canu_path, const char* input_seq, int genomeSize, 
 
     mkdirfiles(output_correct);
 
-    char* canu_cmd = (char*)malloc(sizeof(*canu_cmd) * (snprintf(NULL, 0, "%s -correct -p PMAT -d %s genomeSize=%d useGrid=false maxThreads=%d -%s %s", 
-                                  canu_path, output_correct, genomeSize, cpu, readstype, input_seq) + 1));
-    sprintf(canu_cmd, "%s -correct -p PMAT -d %s genomeSize=%d useGrid=false maxThreads=%d -%s %s", 
-            canu_path, output_correct, genomeSize, cpu, readstype, input_seq);
+    char *canu_cmd;
+    if (asprintf(&canu_cmd, "%s -correct -p PMAT -d %s genomeSize=%" PRIu64
+                 " useGrid=false maxThreads=%d -%s %s",
+                 canu_path, output_correct, genomeSize, cpu, readstype, input_seq) < 0) {
+        log_message(ERROR, "Failed to build Canu command");
+        exit(EXIT_FAILURE);
+    }
 
     execute_command(canu_cmd, 0, 1);
 
@@ -80,7 +85,7 @@ void canu_correct(const char* canu_path, const char* input_seq, int genomeSize, 
 
 
 void nextdenovo_correct(const char* nextdenovo_path, const char* canu_path, const char* input_seq, 
-                        const char* cfg, int cfg_flag, const char* output_dir, char* readstype, char* seqtype, int cpu, int genomeSize) {
+                        const char* cfg, int cfg_flag, const char* output_dir, char* readstype, char* seqtype, int cpu, uint64_t genomeSize) {
 
     char* output_abs = realpath(output_dir, NULL);
     char* output_correct = (char*)malloc(sizeof(*output_correct) * (snprintf(NULL, 0, "%s/correct_out", output_abs) + 1));
@@ -192,7 +197,7 @@ static void cns_files(const char* cns_dir, const char* output_file) {
 }
 
 
-static void canu_trim(const char* canu_path, const char* input_seq, int genomeSize, const char* output_dir, const char* readstype, int cpu) {
+static void canu_trim(const char* canu_path, const char* input_seq, uint64_t genomeSize, const char* output_dir, const char* readstype, int cpu) {
     log_message(INFO, "Start canu trimming...");
 
     char* output_trim = (char*)malloc(sizeof(*output_trim) * (snprintf(NULL, 0, "%s/correct_out/trim_out", output_dir) + 1));
@@ -200,10 +205,13 @@ static void canu_trim(const char* canu_path, const char* input_seq, int genomeSi
 
     mkdirfiles(output_trim);
 
-    char* canu_cmd = (char*)malloc(sizeof(*canu_cmd) * (snprintf(NULL, 0, "%s -trim -p PMAT -d %s genomeSize=%d useGrid=false maxThreads=%d -corrected -%s %s", 
-                                  canu_path, output_trim, genomeSize, cpu, readstype, input_seq) + 1));
-    sprintf(canu_cmd, "%s -trim -p PMAT -d %s genomeSize=%d useGrid=false maxThreads=%d -corrected -%s %s", 
-            canu_path, output_trim, genomeSize, cpu, readstype, input_seq);
+    char *canu_cmd;
+    if (asprintf(&canu_cmd, "%s -trim -p PMAT -d %s genomeSize=%" PRIu64
+                 " useGrid=false maxThreads=%d -corrected -%s %s",
+                 canu_path, output_trim, genomeSize, cpu, readstype, input_seq) < 0) {
+        log_message(ERROR, "Failed to build Canu command");
+        exit(EXIT_FAILURE);
+    }
 
     execute_command(canu_cmd, 0, 1);
 
@@ -228,7 +236,7 @@ static void canu_trim(const char* canu_path, const char* input_seq, int genomeSi
 
 
 
-static void config_info(const char* cfgr, const char* cfgw, char* workdir, int cfg_flag, char* readstype, char* input_fofn, int genomeSize, int cpu) {
+static void config_info(const char* cfgr, const char* cfgw, char* workdir, int cfg_flag, char* readstype, char* input_fofn, uint64_t genomeSize, int cpu) {
     FILE* fin = fopen(cfgr, "r");
     if (fin == NULL) {
         log_message(ERROR, "Failed to open config file: %s", cfgr);
@@ -272,7 +280,7 @@ static void config_info(const char* cfgr, const char* cfgw, char* workdir, int c
             } else if (strncmp(line, "workdir", 7) == 0) {
                 fprintf(fout, "workdir = %s\n", workdir);
             } else if (strncmp(line, "genome_size", 11) == 0) {
-                fprintf(fout, "genome_size = %d\n", genomeSize);
+                fprintf(fout, "genome_size = %" PRIu64 "\n", genomeSize);
             } else {
                 fprintf(fout, "%s", line);
             }

@@ -43,7 +43,7 @@ void remove_prefix_files(const char *dir, const char *prefix);
 void clean_directory(const char *dir);
 
 
-void run_Assembly(const char *exec_path, int cpu, const char *assembly_seq, const char *output_path, int mi, int ml, int mem, float genomesize_bp) {
+void run_Assembly(const char *exec_path, int cpu, const char *assembly_seq, const char *output_path, int mi, int ml, int mem) {
 
     log_message(INFO, "Reads assembly start...");
 
